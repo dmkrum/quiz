@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz Gamepad Buzzer</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1623;--panel:#1a2538;--text:#f5f8ff;--muted:#9eaec4;--green:#4ade80;--yellow:#facc15;--blue:#5bb1ff;--red:#f87171}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
+main{width:min(1000px,100%);margin:0 auto;padding:26px 26px 42px}
+h1{font-size:clamp(25px,4vw,37px);margin:0 0 12px;letter-spacing:.018em}
+.sub{font-size:16px;color:var(--muted);line-height:1.5;margin:0 0 22px}
+.banner{min-height:128px;background:var(--panel);border-radius:14px;padding:22px;margin-bottom:20px}
+.banner h2{font-size:clamp(22px,3.5vw,30px);line-height:1.2;margin:0 0 16px}.banner p{font-size:17px;color:var(--muted);margin:0;line-height:1.45}
+.cards{display:grid;gap:11px}.player{position:relative;background:var(--panel);border-radius:12px;min-height:94px;border:3px solid transparent;display:grid;grid-template-columns:minmax(220px,1.35fr) minmax(140px,.8fr) minmax(150px,.7fr);align-items:center;padding:12px 18px 12px 22px;gap:8px}
+.player.first{border-color:white}.player:before{content:"";position:absolute;left:-3px;top:-3px;bottom:-3px;width:8px;background:var(--accent);border-radius:10px 0 0 10px}
+.player .name{font-size:22px;font-weight:700;color:var(--accent)}.player .device{font-size:16px;color:var(--muted);margin-top:11px;overflow-wrap:anywhere}.connection{font-size:17px;color:var(--green)}.points{font-size:17px;color:var(--muted);margin-top:12px}.rank{font-size:22px;color:var(--green);font-weight:700}.rank.other{color:var(--yellow)}.last{font-size:15px;color:var(--muted);margin-top:10px;overflow-wrap:anywhere}
+.empty{padding:26px;background:var(--panel);border-radius:12px;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:21px}.controls button{font:600 16px Arial,sans-serif;color:var(--text);background:#293b56;border:1px solid #53647c;border-radius:9px;padding:11px 14px;cursor:pointer}.controls button:hover{background:#39506f}.controls button:focus-visible{outline:3px solid white;outline-offset:2px}.controls button:disabled{opacity:.45;cursor:default}
+.help{color:var(--muted);font-size:15px;line-height:1.55;margin-top:19px}.help kbd{border:1px solid #66758a;border-radius:5px;padding:2px 6px;color:var(--text);font-family:inherit}.footnote{font-size:14px;color:var(--muted);line-height:1.55;margin-top:18px}.footer{margin-top:26px;font-size:15px;color:var(--muted)}
+@media(max-width:690px){main{padding:20px 14px}.player{grid-template-columns:1fr 1fr;gap:14px;padding:15px 14px 15px 20px}.player .col3{text-align:right}.player .col2{grid-column:1;grid-row:2}.player .col3{grid-column:2;grid-row:1 / 3}.banner{padding:19px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>QUIZ GAMEPAD BUZZER</h1>
+  <p id="summary" class="sub" aria-live="polite">Looking for controllers…</p>
+  <section class="banner" aria-live="polite"><h2 id="bannerTitle">Connect up to four gamepads</h2><p id="bannerSubtitle">Press a button on each controller to make it available to this browser.</p></section>
+  <section id="players" class="cards" aria-label="Players"></section>
+  <section class="controls" aria-label="Moderator controls">
+    <button id="newRound" type="button">New round (Space)</button>
+    <button id="testMode" type="button" aria-pressed="false">Controller test (T)</button>
+    <button id="clearPoints" type="button">Clear Points (C)</button>
+    <button id="enableSound" type="button">Enable sound</button>
+  </section>
+  <p class="help">Click <strong>Enable sound</strong> before the quiz. Only the first buzzer each round plays a 200 ms note: Player 1 C5, Player 2 E5, Player 3 G5, Player 4 C6. No additional audio files are needed.</p>
+  <p class="help">Award a correct answer with <kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd>, or <kbd>4</kbd> (or use the buttons below). Buzzing does not change Points. Points can be added or subtracted any time, as often as needed. Use <kbd>Shift+1</kbd> through <kbd>Shift+4</kbd> to subtract a point (negative totals are allowed). <kbd>Space</kbd> starts the next round with no additional point.</p>
+  <div class="controls" aria-label="Award points">
+    <button class="award" data-player="1" type="button">+1 Point: Player 1</button>
+    <button class="award" data-player="2" type="button">+1 Point: Player 2</button>
+    <button class="award" data-player="3" type="button">+1 Point: Player 3</button>
+    <button class="award" data-player="4" type="button">+1 Point: Player 4</button>
+  </div>
+  <div class="controls" aria-label="Subtract points">
+    <button class="subtract" data-player="1" type="button">−1 Point: Player 1</button>
+    <button class="subtract" data-player="2" type="button">−1 Point: Player 2</button>
+    <button class="subtract" data-player="3" type="button">−1 Point: Player 3</button>
+    <button class="subtract" data-player="4" type="button">−1 Point: Player 4</button>
+  </div>
+  <p class="footnote">Controllers appear automatically when your browser exposes them to the Gamepad API. On some browsers, you must click the page and press a controller button once. For best results use a recent Chrome or Edge browser, keep this tab visible, and connect controllers before the quiz. Browser Gamepad API support varies with browser and controller.</p>
+  <div class="footer" id="feedback" role="status" aria-live="polite">Ready.</div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const MAX_PLAYERS = 4;
+  const COLOR = ['#5aa4ff', '#f28769', '#b18bfa', '#4dcab7'];
+  const RANK = ['First', 'Second', 'Third', 'Fourth'];
+  const $ = id => document.getElementById(id);
+  const players = []; // Entries: {index,id,name,points,previousButtons,previousAxes,previousHats,lastInput}
+  const buzzOrder = []; // Player objects, not numbers: guards against renumbering.
+  let round = 1;
+  let testMode = false;
+  let frame = 0;
+  let lastSummary = '';
+  let audioContext = null;
+  let soundEnabled = false;
+  const PLAYER_TONES = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+
+  async function enableSound() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) { note('Web Audio API is unavailable in this browser.'); return; }
+    try {
+      if (!audioContext) audioContext = new AudioContextClass();
+      await audioContext.resume();
+      soundEnabled = audioContext.state === 'running';
+      $('enableSound').textContent = soundEnabled ? 'Sound enabled' : 'Enable sound';
+      $('enableSound').disabled = soundEnabled;
+      note(soundEnabled ? 'Sound enabled. First buzz plays the player-specific note.' : 'Browser audio remains suspended. Click Enable sound.');
+    } catch (err) { note(`Could not enable sound: ${err.message}`); }
+  }
+
+  function playFirstTone(playerNumber) {
+    // Only called for the first buzz in a round, so tones never overlap.
+    if (!soundEnabled || !audioContext || audioContext.state !== 'running') return;
+    const frequency = PLAYER_TONES[playerNumber - 1];
+    if (!frequency) return;
+    const start = audioContext.currentTime;
+    const duration = 0.20;
+    const gain = audioContext.createGain();
+    const oscillator = audioContext.createOscillator();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.24, start + 0.008);
+    gain.gain.setValueAtTime(0.24, start + duration - 0.008);
+    gain.gain.linearRampToValueAtTime(0, start + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+  }
+
+  function note(text) { $('feedback').textContent = text; console.log(text); }
+  function nameOf(player) { return `Player ${players.indexOf(player) + 1}`; }
+  function currentGamepads() {
+    try { return typeof navigator.getGamepads === 'function' ? Array.from(navigator.getGamepads() || []).filter(Boolean).filter(p => p.connected !== false) : []; }
+    catch(err) { note(`Unable to read Gamepad API: ${err.message}`); return []; }
+  }
+  function resetRound(message = true) {
+    buzzOrder.length = 0;
+    round += 1;
+    // Preserve currently held state; a held button must be released before it can buzz again.
+    for (const player of players) {
+      const pad = currentGamepads().find(g => g.index === player.index);
+      if (pad) player.previousButtons = pad.buttons.map(b => Boolean(b.pressed));
+    }
+    if (message) note(`ROUND ${round}: Ready. No point was awarded by resetting.`);
+    draw();
+  }
+  function syncGamepads(gamepads) {
+    const byIndex = new Map(gamepads.map(g => [g.index, g]));
+    let changed = false;
+    for (let i = players.length - 1; i >= 0; i--) {
+      const p = players[i];
+      const g = byIndex.get(p.index);
+      // Browser indices can be reused for a different device after reconfiguration.
+      if (!g || g.id !== p.id) {
+        players.splice(i, 1);
+        changed = true;
+        note(`DISCONNECTED: ${p.name} (browser index ${p.index}).`);
+      }
+    }
+    for (const g of gamepads.sort((a,b) => a.index - b.index)) {
+      if (players.some(p => p.index === g.index && p.id === g.id)) continue;
+      if (players.length >= MAX_PLAYERS) continue;
+      const p = {
+        index:g.index, id:g.id, name:g.id || `Gamepad ${g.index}`,
+        points:0,
+        previousButtons:g.buttons.map(b => Boolean(b.pressed)),
+        previousAxes:(g.axes || []).slice(), previousHats:[],
+        lastInput:'No input yet', inputCount:0
+      };
+      players.push(p); changed = true;
+      note(`CONNECTED: ${p.name} (browser index ${p.index}; ${g.buttons.length} buttons).`);
+    }
+    if (changed) {
+      // On a roster change, reset the round to avoid mismatched rankings and key mappings.
+      if (buzzOrder.length) resetRound(false);
+      draw();
+    }
+  }
+  function reportTest(p, input) {
+    if (p.lastInput === input) return;
+    p.lastInput = input; p.inputCount++;
+    note(`TEST ${nameOf(p)}: ${input}`);
+    draw();
+  }
+  function buttonPressed(p, index) {
+    if (testMode) { reportTest(p, `Button ${index} PRESSED`); return; }
+    if (buzzOrder.includes(p)) return;
+    buzzOrder.push(p);
+    if (buzzOrder.length === 1) playFirstTone(players.indexOf(p) + 1);
+    note(`${RANK[buzzOrder.length - 1].toUpperCase()}: ${nameOf(p)} (button ${index})`);
+    draw();
+  }
+  function inspectInputs(gamepads) {
+    const byIndex = new Map(gamepads.map(g => [g.index, g]));
+    for (const p of players) {
+      const g = byIndex.get(p.index);
+      if (!g || g.id !== p.id) continue;
+      for (let i = 0; i < g.buttons.length; i++) {
+        const pressed = Boolean(g.buttons[i].pressed);
+        const before = Boolean(p.previousButtons[i]);
+        if (pressed && !before) buttonPressed(p, i);
+        if (!pressed && before && testMode) reportTest(p, `Button ${i} released`);
+        p.previousButtons[i] = pressed;
+      }
+      p.previousButtons.length = g.buttons.length;
+      if (testMode) {
+        for (let i = 0; i < g.axes.length; i++) {
+          const v = g.axes[i];
+          const prev = p.previousAxes[i] ?? 0;
+          if (Math.abs(v) >= .75 && (Math.abs(prev) < .75 || Math.abs(v - prev) > .25)) {
+            reportTest(p, `Axis ${i}: ${v >= 0 ? '+' : ''}${v.toFixed(2)}`);
+          }
+        }
+      }
+      p.previousAxes = Array.from(g.axes);
+    }
+  }
+  function award(number) {
+    if (testMode) return note('Points cannot be awarded during controller test mode.');
+    const p = players[number - 1];
+    if (!p || !currentGamepads().some(g => g.index === p.index && g.id === p.id)) {
+      return note(`Score ignored: Player ${number} is not connected.`);
+    }
+    p.points += 1;
+    note(`POINT ADDED: Player ${number} (total Points: ${p.points}).`);
+    draw();
+  }
+  function subtractPoint(number) {
+    if (testMode) return note('Points cannot be changed during controller test mode.');
+    const p = players[number - 1];
+    if (!p || !currentGamepads().some(g => g.index === p.index && g.id === p.id)) {
+      return note(`Point removal ignored: Player ${number} is not connected.`);
+    }
+    // Negative totals are intentionally permitted.
+    p.points -= 1;
+    note(`POINT REMOVED: Player ${number} (total Points: ${p.points}).`);
+    draw();
+  }
+  function toggleTest() {
+    testMode = !testMode;
+    if (!testMode) resetRound(false);
+    note(testMode ? 'TEST MODE ON: Controller presses will not buzz or award Points.' : 'TEST MODE OFF: A new round has started.');
+    draw();
+  }
+  function clearPoints() {
+    players.forEach(p => { p.points = 0; });
+    note('Points cleared.'); draw();
+  }
+  function h(tag, klass, text) {
+    const e = document.createElement(tag);
+    if (klass) e.className = klass;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function draw() {
+    const connected = players.length;
+    const summary = `${connected} controller(s) connected (max 4)    |    Round ${round}    |    ${testMode ? 'CONTROLLER TEST' : 'QUIZ MODE'}`;
+    if (summary !== lastSummary) { $('summary').textContent = summary; lastSummary = summary; }
+    let headline, subtitle, color;
+    if (typeof navigator.getGamepads !== 'function') {
+      headline = 'Gamepad API unavailable'; subtitle = 'Try a recent Chrome or Edge browser on macOS.'; color = 'var(--red)';
+    } else if (testMode) {
+      headline = 'CONTROLLER TEST MODE'; subtitle = 'Press buttons or move sticks. Input appears beside each player. Press T to return to quiz mode.'; color = 'var(--blue)';
+    } else if (!connected) {
+      headline = 'Connect up to four gamepads'; subtitle = 'Press a button on each gamepad. Some browsers do not expose controllers until you interact with them.'; color = 'var(--yellow)';
+    } else if (!buzzOrder.length) {
+      headline = 'Ready – Press any gamepad button'; subtitle = 'Buzzes set the order; 1–4 adds Points, Shift+1–4 subtracts Points.'; color = 'var(--green)';
+    } else {
+      headline = `First to buzz: ${nameOf(buzzOrder[0]).toUpperCase()}`; subtitle = 'Use 1–4 to add Points or Shift+1–4 to subtract; SPACE resets buzzes.'; color = 'var(--green)';
+    }
+    $('bannerTitle').textContent = headline;
+    $('bannerTitle').style.color = color;
+    $('bannerSubtitle').textContent = subtitle;
+    const list = $('players');
+    list.replaceChildren();
+    if (!connected) list.append(h('div', 'empty', 'No controllers connected. Click this page and press a button on each controller.'));
+    players.forEach((p, i) => {
+      const rank = buzzOrder.indexOf(p);
+      const card = h('article', 'player' + (rank === 0 && !testMode ? ' first' : ''));
+      card.style.setProperty('--accent', COLOR[i]);
+      const col1 = h('div', 'col1');
+      col1.append(h('div', 'name', `PLAYER ${i+1}`), h('div', 'device', p.name));
+      const col2 = h('div', 'col2');
+      col2.append(h('div', 'connection', 'Connected'), h('div', 'points', `Points: ${p.points}`));
+      const col3 = h('div', 'col3');
+      const label = testMode ? 'Testing' : rank >= 0 ? RANK[rank] : 'Ready';
+      const rankLabel = h('div', 'rank' + (!testMode && rank > 0 ? ' other' : ''), label);
+      if (testMode) rankLabel.style.color = 'var(--blue)';
+      col3.append(rankLabel);
+      if (testMode) col3.append(h('div','last',p.lastInput));
+      card.append(col1,col2,col3); list.append(card);
+    });
+    $('testMode').textContent = testMode ? 'Exit controller test (T)' : 'Controller test (T)';
+    $('testMode').setAttribute('aria-pressed', String(testMode));
+    document.querySelectorAll('.award').forEach(btn => {
+      const number = Number(btn.dataset.player);
+      btn.disabled = testMode || number > players.length;
+    });
+    document.querySelectorAll('.subtract').forEach(btn => {
+      const number = Number(btn.dataset.player);
+      btn.disabled = testMode || number > players.length;
+    });
+  }
+  function tick() {
+    const gamepads = currentGamepads();
+    syncGamepads(gamepads);
+    inspectInputs(gamepads);
+    frame = requestAnimationFrame(tick);
+  }
+  window.addEventListener('gamepadconnected', () => { syncGamepads(currentGamepads()); });
+  window.addEventListener('gamepaddisconnected', () => { syncGamepads(currentGamepads()); });
+  window.addEventListener('keydown', event => {
+    if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
+    const key = event.key.toLowerCase();
+    // On many keyboard layouts Shift+1 produces "!" rather than "1".
+    // event.code identifies the physical number key regardless of that symbol.
+    const digitMatch = /^(?:Digit|Numpad)([1-4])$/.exec(event.code);
+    if (key === ' ' || digitMatch || ['t','c'].includes(key)) event.preventDefault();
+    if (digitMatch) {
+      const playerNumber = Number(digitMatch[1]);
+      if (event.shiftKey) subtractPoint(playerNumber);
+      else award(playerNumber);
+    }
+    else if (key === ' ') { if (!testMode) resetRound(); }
+    else if (key === 't') toggleTest();
+    else if (key === 'c') clearPoints();
+    else if (key === 'escape' && testMode) toggleTest();
+  });
+  $('enableSound').addEventListener('click', enableSound);
+  $('newRound').addEventListener('click', () => { if (!testMode) resetRound(); });
+  $('testMode').addEventListener('click', toggleTest);
+  $('clearPoints').addEventListener('click', clearPoints);
+  document.querySelectorAll('.award').forEach(btn => btn.addEventListener('click', () => award(Number(btn.dataset.player))));
+  document.querySelectorAll('.subtract').forEach(btn => btn.addEventListener('click', () => subtractPoint(Number(btn.dataset.player))));
+  draw(); tick();
+})();
+</script>
+</body>
+</html>
